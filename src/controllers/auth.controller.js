@@ -110,4 +110,17 @@ async function userLogout(req, res) {
     });
   }
 }
-module.exports = { userRegister, userLogin, userLogout };
+
+async function getMe(req, res) {
+  const user = await userModel.findById(req.user.id);
+  return res.status(200).json({
+    message: "user fetched successfully",
+    user: {
+      id: user._id,
+      username: user.username,
+      email: user.email,
+    },
+  });
+}
+
+module.exports = { userRegister, userLogin, userLogout, getMe };
