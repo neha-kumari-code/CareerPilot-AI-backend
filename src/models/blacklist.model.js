@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const blacklistSchema = new mongoose.Schema(
   {
@@ -11,4 +11,4 @@ const blacklistSchema = new mongoose.Schema(
 );
 
 const blacklistModel = mongoose.model("blacklistToken", blacklistSchema);
-module.exports = blacklistModel;
+export default blacklistModel;

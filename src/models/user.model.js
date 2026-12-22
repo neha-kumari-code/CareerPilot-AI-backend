@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema({
   username: {
@@ -17,5 +17,5 @@ const userSchema = new mongoose.Schema({
   },
 });
 
-const userModel = mongoose.model("Users", userSchema);
-module.exports = userModel;
+export const userModel = mongoose.model("Users", userSchema);
+export default userModel;

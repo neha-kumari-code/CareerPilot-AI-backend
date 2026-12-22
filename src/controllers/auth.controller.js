@@ -1,8 +1,9 @@
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const userModel = require("../models/user.model");
-const blacklistModel = require("../models/blacklist.model");
-async function userRegister(req, res) {
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+
+import userModel from "../models/user.model.js";
+import blacklistModel from "../models/blacklist.model.js";
+export async function userRegister(req, res) {
   try {
     const { name, email, password } = req.body;
     if (!name.trim() || !email.trim() || !password.trim()) {
@@ -11,7 +12,7 @@ async function userRegister(req, res) {
       });
     }
 
-    const hash = bcrypt.hash(password, 10);
+    const hash = await bcrypt.hash(password, 10);
     const user = await userModel.create({
       username: name.trim(),
       email: email.trim(),
@@ -44,7 +45,7 @@ async function userRegister(req, res) {
   }
 }
 
-async function userLogin(req, res) {
+export async function userLogin(req, res) {
   try {
     const { email, password } = req.body;
     if (!email.trim() || !password.trim()) {
@@ -92,14 +93,14 @@ async function userLogin(req, res) {
   }
 }
 
-async function userLogout(req, res) {
+export async function userLogout(req, res) {
   try {
-    const token = res.cookies.token;
+    const token = req.cookies.token;
     if (token) {
       await blacklistModel.create({ token });
     }
 
-    res.clearCookie(token);
+    res.clearCookie("token");
 
     res.status(200).json({
       message: "logout successfully!",
@@ -111,7 +112,7 @@ async function userLogout(req, res) {
   }
 }
 
-async function getMe(req, res) {
+export async function getMe(req, res) {
   const user = await userModel.findById(req.user.id);
   return res.status(200).json({
     message: "user fetched successfully",
@@ -122,5 +123,3 @@ async function getMe(req, res) {
     },
   });
 }
-
-module.exports = { userRegister, userLogin, userLogout, getMe };

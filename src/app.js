@@ -1,13 +1,19 @@
-const express = require("express");
-const cookieParser = require("cookie-parser");
-app = express();
+import express from "express";
+import cookieParser from "cookie-parser";
+import cors from "cors";
 
+const app = express();
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    credentials: true,
+  }),
+);
 app.use(express.json());
-app.use(cookieParser);
+app.use(cookieParser());
 // get all routers here
-const authRouter = require("./routes/auth.routes");
+import authRouter from "./routes/auth.routes.js";
 
 // using all routers
 app.use("/api/auth", authRouter);
-
-module.exports = app;
+export default app;
