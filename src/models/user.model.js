@@ -16,6 +16,5 @@ const userSchema = new mongoose.Schema({
     required: true,
   },
 });
-
-export const userModel = mongoose.model("Users", userSchema);
+const userModel = mongoose.model("Users", userSchema);
 export default userModel;

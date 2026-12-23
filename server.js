@@ -19,19 +19,6 @@ const startServer = async () => {
     app.listen(PORT, () => {
       console.log(`App is running on port ${PORT}`);
     });
-
-    try {
-      const report = await generateInterviewReport({
-        resume,
-        selfDescription,
-        jobDescription,
-      });
-
-      console.log("Interview Report Generated:");
-      console.dir(report, { depth: null });
-    } catch (error) {
-      console.error("AI Report Generation Failed:", error);
-    }
   } catch (error) {
     console.error("Failed to start server:", error.message);
     process.exit(1);

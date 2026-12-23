@@ -114,6 +114,11 @@ const interviewReportZodSchema = z.object({
     .describe(
       "Create a realistic, sequential 7-day interview preparation plan tailored to the candidate. Prioritize high-severity skill gaps, essential technical fundamentals, job-specific technologies, project explanations, coding practice, and behavioral preparation. Distribute workload sensibly, include revision and mock interview practice, and avoid repeating the same tasks across days.",
     ),
+  title: z
+    .string()
+    .describe(
+      "the title of the job for which the interview report is generated.",
+    ),
 });
 
 const interviewReportJsonSchema = z.toJSONSchema(interviewReportZodSchema);
@@ -151,11 +156,3 @@ export default async function generateInterviewReport({
   );
   return result;
 }
-
-// export default async function invokeGeminiAI() {
-//   const interaction = await ai.interactions.create({
-//     model: "gemini-3.1-flash-lite",
-//     input: "Explain how AI works in a few words",
-//   });
-//   console.log(interaction.output_text);
-// }

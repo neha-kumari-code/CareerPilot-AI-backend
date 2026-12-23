@@ -119,6 +119,17 @@ const interviewReportSchema = new mongoose.Schema(
     behavioralQuestion: [behavioralQuestionSchema],
     skillsGap: [skillGapSchema],
     preparationPlan: [preparationPlanSchema],
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Users",
+    },
+    title: {
+      type: String,
+      required: [true, "job title is required"],
+    },
   },
   { timestamps: true },
 );
+
+const interviewReportModel = mongoose.model("Reports", interviewReportSchema);
+export default interviewReportModel;

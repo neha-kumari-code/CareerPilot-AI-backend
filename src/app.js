@@ -13,7 +13,10 @@ app.use(express.json());
 app.use(cookieParser());
 // get all routers here
 import authRouter from "./routes/auth.routes.js";
+import { interviewRouter } from "./routes/interview.route.js";
 
 // using all routers
 app.use("/api/auth", authRouter);
+app.use("/api/interview", interviewRouter);
+
 export default app;
