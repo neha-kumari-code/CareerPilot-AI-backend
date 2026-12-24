@@ -1,5 +1,8 @@
 import { PDFParse } from "pdf-parse";
-import generateInterviewReport from "../services/ai.service.js";
+import {
+  generateInterviewReport,
+  generateResumePdf,
+} from "../services/ai.service.js";
 import interviewReportModel from "../models/interviewReport.model.js";
 export async function generateInterviewReportController(req, res) {
   const parser = new PDFParse({
@@ -18,7 +21,7 @@ export async function generateInterviewReportController(req, res) {
     jobDescription,
   });
 
-  const report = await interviewReportModel.create({
+  const interviewReport = await interviewReportModel.create({
     user: req.user.id,
     resume: resumeContent,
     selfDescription,
@@ -28,7 +31,7 @@ export async function generateInterviewReportController(req, res) {
 
   res.status(201).json({
     message: "report generated successfully!",
-    report,
+    interviewReport,
   });
 }
 
@@ -59,4 +62,43 @@ export async function getAllInterviewReportController(req, res) {
     message: "all reports fetched successfully",
     reports,
   });
+}
+
+export async function generateResumePdfController(req, res) {
+  try {
+    const { interviewReportId } = req.params;
+
+    const interviewReport =
+      await interviewReportModel.findById(interviewReportId);
+
+    if (!interviewReport) {
+      return res.status(404).json({
+        message: "Interview report not found",
+      });
+    }
+
+    const { resume, selfDescription, jobDescription } = interviewReport;
+
+    const pdfBuffer = await generateResumePdf({
+      resume,
+      selfDescription,
+      jobDescription,
+    });
+
+    console.log("PDF generated successfully!");
+    console.log("PDF buffer size:", pdfBuffer.length);
+
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="resume_${interviewReportId}.pdf"`,
+    });
+
+    return res.send(pdfBuffer);
+  } catch (error) {
+    console.error("PDF generation failed:", error);
+
+    return res.status(500).json({
+      message: error.message,
+    });
+  }
 }

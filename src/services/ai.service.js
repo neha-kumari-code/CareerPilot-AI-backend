@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import * as z from "zod";
-
+import puppeteer from "puppeteer";
 const apiKey = process.env.GOOGLE_GENAI_API_KEY;
 
 if (!apiKey) {
@@ -126,7 +126,7 @@ const interviewReportSchema = interviewReportZodSchema;
 
 const ai = new GoogleGenAI({ apiKey });
 
-export default async function generateInterviewReport({
+export async function generateInterviewReport({
   resume,
   selfDescription,
   jobDescription,
@@ -155,4 +155,97 @@ export default async function generateInterviewReport({
     JSON.parse(interaction.output_text),
   );
   return result;
+}
+
+async function generatePdfFromHtml(htmlContent) {
+  const browser = await puppeteer.launch();
+  const page = await browser.newPage();
+  await page.setContent(htmlContent, { waitUntil: "networkidle0" });
+
+  const pdfBuffer = await page.pdf({ format: "A4" });
+
+  await browser.close();
+
+  return pdfBuffer;
+}
+
+export async function generateResumePdf({
+  resume,
+  selfDescription,
+  jobDescription,
+}) {
+  const resumePdfSchema = z.object({
+    html: z.string().describe(
+      `A complete, well-structured, professional HTML document representing an ATS-friendly resume tailored to the target job description.
+
+      Requirements:
+      1. Return valid HTML markup that can be rendered directly in a browser and converted into a PDF.
+      2. Include all necessary HTML structure: <!DOCTYPE html>, html, head, meta charset, title, style, and body.
+      3. Use a clean, professional, single-column resume layout with consistent spacing, typography, and clear section headings.
+      4. Organize the resume into relevant sections such as Contact Information, Professional Summary, Education, Technical Skills, Work Experience, Projects, Certifications, and Achievements, wherever applicable.
+      5. Prioritize skills, projects, qualifications, and experiences relevant to the provided job description.
+      6. Use strong action verbs and concise, impactful bullet points. Improve wording and grammar without changing the original meaning.
+      7. Naturally incorporate relevant keywords from the job description to improve ATS compatibility. Do not keyword-stuff.
+      8. Preserve factual accuracy. Never invent work experience, projects, technical skills, certifications, achievements, dates, contact details, or measurable results.
+      9. If important information is missing, omit that detail or use a clear placeholder only when necessary.
+      10. Use standard HTML elements and simple CSS. Avoid JavaScript, external stylesheets, external fonts, images, tables for layout, and complex graphical elements.
+      11. Use print-friendly CSS with appropriate margins, readable font sizes, and A4 page dimensions. Ensure the content does not overflow horizontally.
+      12. Keep the resume concise, ideally one page for an entry-level or internship candidate, while preserving important information.
+
+      Return only the HTML document as a string in the JSON field. Do not include Markdown code fences or explanations.`,
+    ),
+  });
+
+  const prompt = `
+  Generate a professional, ATS-friendly resume tailored to the given job description.
+
+  Candidate Resume:
+  ${resume}
+
+  Candidate Self Description:
+  ${selfDescription}
+
+  Target Job Description:
+  ${jobDescription}
+
+  Create an improved resume using only the information provided.
+  Prioritize the candidate's most relevant skills, projects, education,
+  and achievements according to the target role.
+
+  Improve grammar, clarity, formatting, and impact without fabricating
+  any information.
+
+  Return a JSON object containing exactly one field named "html".
+  The html field must contain the complete HTML document.
+  `;
+
+  const interaction = await ai.interactions.create({
+    model: "gemini-3.1-flash-lite",
+    input: prompt,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: {
+        type: "object",
+        properties: {
+          html: {
+            type: "string",
+            description: "Complete ATS-friendly HTML resume document",
+          },
+        },
+        required: ["html"],
+      },
+    },
+  });
+
+  if (!interaction.output_text) {
+    throw new Error("Gemini returned an empty response");
+  }
+
+  const jsonContent = resumePdfSchema.parse(
+    JSON.parse(interaction.output_text),
+  );
+  const pdfBuffer = await generatePdfFromHtml(jsonContent.html);
+
+  return pdfBuffer;
 }
