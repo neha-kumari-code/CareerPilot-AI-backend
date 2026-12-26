@@ -157,6 +157,144 @@ export async function generateInterviewReport({
   return result;
 }
 
+// Custom Interview Question Schema
+const customInterviewQuestionSchema = z.object({
+  questions: z.array(
+    z.object({
+      question: z.string().min(10),
+      type: z.enum(["technical", "dsa", "projects", "behavioral"]),
+      difficulty: z.enum(["Easy", "Medium", "Hard"]),
+      expectedAnswer: z.string().min(20),
+    }),
+  ),
+});
+
+const customInterviewQuestionJsonSchema = z.toJSONSchema(
+  customInterviewQuestionSchema,
+);
+
+// Generate personalized questions for a custom interview
+export async function generateCustomInterviewQuestions({
+  title,
+  targetRole,
+  skills,
+  questionTypes,
+  difficulty,
+  duration,
+}) {
+  const questionCountByDuration = {
+    15: 5,
+    30: 8,
+    45: 12,
+    60: 15,
+  };
+
+  const questionCount = questionCountByDuration[duration];
+
+  if (!questionCount) {
+    throw new Error("Invalid interview duration");
+  }
+
+  const prompt = `
+You are an experienced technical interviewer conducting a realistic
+${targetRole} interview.
+
+Generate exactly ${questionCount} personalized interview questions.
+
+INTERVIEW CONFIGURATION:
+
+Interview Title: ${title}
+Target Role: ${targetRole}
+Skills: ${skills.join(", ")}
+Question Types: ${questionTypes.join(", ")}
+Difficulty: ${difficulty}
+Duration: ${duration} minutes
+
+STRICT REQUIREMENTS:
+
+1. Generate exactly ${questionCount} questions.
+2. Every question must belong to one of the selected question types:
+   ${questionTypes.join(", ")}.
+3. Use only these question types:
+   technical, dsa, projects, behavioral.
+4. Every question must match the selected difficulty: ${difficulty}.
+5. Questions must be relevant to the selected skills and target role.
+6. Avoid duplicate, repetitive, vague, or overly generic questions.
+7. Make the questions realistic for an actual interview.
+8. Gradually organize questions from fundamental concepts to deeper
+   understanding where appropriate.
+9. Include practical and scenario-based questions where relevant.
+10. For DSA questions, clearly describe the problem and expected input/output
+    where useful. Do not provide the solution in the question itself.
+11. For project questions, ask about implementation, architecture,
+    technical decisions, challenges, and trade-offs. Do not assume the
+    candidate has completed any particular project.
+12. For behavioral questions, focus on realistic workplace and academic
+    situations.
+
+EXPECTED ANSWERS:
+
+1. Provide a detailed but concise reference answer for every question.
+2. For technical questions, explain the core concept and important points.
+3. For DSA questions, explain the expected approach, algorithm,
+   edge cases, and time and space complexity where applicable.
+4. For project questions, provide the key points a strong answer should
+   cover without inventing the candidate's project experience.
+5. For behavioral questions, provide a structured answer framework,
+   such as STAR, rather than fabricating personal experiences.
+6. Expected answers are for internal evaluation and post-interview review.
+   They must NOT be revealed to the candidate during the interview.
+
+OUTPUT REQUIREMENTS:
+
+Return only valid JSON matching the provided schema.
+Do not include Markdown, explanations, or additional fields.
+`;
+
+  const interaction = await ai.interactions.create({
+    model: "gemini-3.1-flash-lite",
+    input: prompt,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: customInterviewQuestionJsonSchema,
+    },
+  });
+
+  if (!interaction.output_text) {
+    throw new Error("Gemini returned an empty response");
+  }
+
+  const parsedResult = customInterviewQuestionSchema.parse(
+    JSON.parse(interaction.output_text),
+  );
+
+  if (parsedResult.questions.length !== questionCount) {
+    throw new Error(
+      `Gemini generated ${parsedResult.questions.length} questions instead of ${questionCount}`,
+    );
+  }
+
+  // Ensure Gemini has not generated unselected question types.
+  const invalidQuestion = parsedResult.questions.some(
+    (question) => !questionTypes.includes(question.type),
+  );
+
+  if (invalidQuestion) {
+    throw new Error("Gemini generated an unselected question type");
+  }
+
+  const invalidDifficulty = parsedResult.questions.some(
+    (question) => question.difficulty !== difficulty,
+  );
+
+  if (invalidDifficulty) {
+    throw new Error("Gemini generated a question with an incorrect difficulty");
+  }
+
+  return parsedResult.questions;
+}
+
 async function generatePdfFromHtml(htmlContent) {
   const browser = await puppeteer.launch();
   const page = await browser.newPage();

@@ -5,34 +5,57 @@ import {
 } from "../services/ai.service.js";
 import interviewReportModel from "../models/interviewReport.model.js";
 export async function generateInterviewReportController(req, res) {
-  const parser = new PDFParse({
-    data: req.file.buffer,
-  });
+  try {
+    const { selfDescription, jobDescription } = req.body;
+    if (!jobDescription?.trim()) {
+      return res.status(400).json({
+        message: "Job description is required.",
+      });
+    }
 
-  const result = await parser.getText();
+    // at least one of resume or self description is required
+    if (!req.file && !selfDescription?.trim()) {
+      return res.status(400).json({
+        message: "Please upload a resume or provide a self-description.",
+      });
+    }
 
-  const resumeContent = result.text;
+    let resumeContent = "";
 
-  const { selfDescription, jobDescription } = req.body;
+    if (req.file) {
+      const parser = new PDFParse({
+        data: req.file.buffer,
+      });
 
-  const reportGeneratebyAI = await generateInterviewReport({
-    resume: resumeContent,
-    selfDescription,
-    jobDescription,
-  });
+      const result = await parser.getText();
+      resumeContent = result.text;
+    }
 
-  const interviewReport = await interviewReportModel.create({
-    user: req.user.id,
-    resume: resumeContent,
-    selfDescription,
-    jobDescription,
-    ...reportGeneratebyAI,
-  });
+    const reportGeneratebyAI = await generateInterviewReport({
+      resume: resumeContent,
+      selfDescription: selfDescription || "",
+      jobDescription,
+    });
 
-  res.status(201).json({
-    message: "report generated successfully!",
-    interviewReport,
-  });
+    const interviewReport = await interviewReportModel.create({
+      user: req.user.id,
+      resume: resumeContent,
+      selfDescription: selfDescription || "",
+      jobDescription,
+      ...reportGeneratebyAI,
+    });
+
+    res.status(201).json({
+      message: "report generated successfully!",
+      interviewReport,
+    });
+  } catch (error) {
+    console.error("Generate Interview Report Error:", error);
+
+    return res.status(500).json({
+      message: "Failed to generate interview report.",
+    });
+  }
 }
 
 export async function getInterviewReportbyIdController(req, res) {
